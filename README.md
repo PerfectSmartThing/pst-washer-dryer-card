@@ -1,69 +1,92 @@
 # PST Washer Dryer Card
 
-Universal Home Assistant Lovelace card for washers, dryers, and washer/dryer combos. Includes a visual entity editor and image upload.
+Universal Home Assistant Lovelace card for washers, dryers and washer/dryer combos.
 
-![Card preview](assets/card-preview.svg)
+**Version:** 0.2.0
 
-## Inspiration and attribution
+## Design
 
-Independent implementation inspired by the visual concept of [phrz/lg-washer-dryer-card](https://github.com/phrz/lg-washer-dryer-card/). The original project provides cards styled after LG ThinQ appliance displays. PST's implementation, configuration experience, and assets are developed independently. This project is not affiliated with LG or the original author and does not redistribute the original source or assets.
+PST preserves the compact appliance-display composition shown in the original visual reference: machine image on the left, cycle indicators across the top, and Remote Start / door-lock / segmented-style status display along the bottom.
 
-## Features
+This is a new PST implementation. It is inspired by the visual concept and interaction model of [phrz/lg-washer-dryer-card](https://github.com/phrz/lg-washer-dryer-card), but does not copy or redistribute that project's source code or image assets. It is not affiliated with LG or the original author.
 
-- Universal entity mapping for any integration exposing Home Assistant entities.
-- Visual editor with entity pickers; no YAML required for normal setup.
-- Upload a custom machine image in the editor.
-- Image is stored in that card's Lovelace configuration as a data URL; no backend or filesystem access required.
-- Bundled default appliance illustration.
-- Washer, dryer, and combo variants; responsive layout.
+## Features in 0.2.0
 
-## Install through HACS / Marketplace
+- Universal Home Assistant entity mapping: LG ThinQ, SmartThings, MQTT, template entities and other integrations.
+- Reads entity states and attributes directly from Home Assistant at runtime.
+- Visual editor with entity pickers.
+- Editable text values for each phase and for Remote Start / Door Lock.
+- Remote Start icon lights when the configured entity matches the configured active value.
+- Door-lock icon lights when the configured door-lock entity matches its active value, and optionally while the appliance is running.
+- Upload a machine image through the editor.
+- Washer, dryer and washer/dryer combo layouts.
+- Optional detail row.
 
-1. Ensure HACS is installed and connected to GitHub.
-2. Open **HACS → ⋮ → Custom repositories** (or **Settings → Marketplace → Add from link**, depending on your HA version).
-3. Add `https://github.com/PerfectSmartThing/pst-washer-dryer-card`.
-4. Choose **Dashboard** as the category.
-5. Install **PST Washer Dryer Card**, then refresh the browser.
+## Install / update using the existing repository
 
-The repository includes `pst-washer-dryer-card.js` at its root, so Marketplace can install it directly without a build step.
+Repository: https://github.com/PerfectSmartThing/pst-washer-dryer-card
+
+1. Open the existing repository on GitHub.
+2. Open `pst-washer-dryer-card.js`.
+3. Choose **Edit this file** (pencil icon).
+4. Replace the entire file with the contents of the new `pst-washer-dryer-card.js` supplied in this release package.
+5. Commit the change to the existing `main` branch.
+6. Open `package.json` and change its version to `0.2.0`, then commit.
+7. Open HACS and update/re-download PST Washer Dryer Card. If the old display remains, clear the browser cache or perform a hard refresh.
+
+Do not create a new repository. This is an update to the existing PST repository.
 
 ## Add the card
-
-Add a card from the dashboard UI and search for **PST Washer Dryer Card**. If using manual YAML:
 
 ```yaml
 type: custom:pst-washer-dryer-card
 title: Laundry
 variant: washer
-entities: {}
+entities:
+  run_state: sensor.washer_run_state
+  remaining_time: sensor.washer_time_display
+  remote_start: binary_sensor.washer_remote_start
+  door_lock: binary_sensor.washer_door_lock
+mapping:
+  sensing: Detecting
+  wash: Washing
+  rinse: Rinsing
+  spin: Spinning
+  remote_start: "on"
+  door_lock: "on"
+options:
+  lock_when_running: true
+  show_details: false
 ```
 
-Open the visual editor to map entities and upload the appliance image.
+Normally, use the Visual Editor to select entities and edit mappings; YAML is optional.
 
-## Entity mapping
+## Entity behavior
 
-| Field | Purpose |
-|---|---|
-| Machine state | General appliance state |
-| Run state | Washing, rinsing, spinning, drying, etc. |
-| Remaining time | Remaining duration / countdown |
-| Current cycle | Selected program |
-| Temperature | Water or drying temperature |
-| Spin speed | Spin speed |
-| Door status | Door open/closed |
-| Door lock | Door / child lock |
-| Power | Power sensor (reserved for future display enhancements) |
+- **Main appliance entity (`machine`)**: optional. If `remaining_time` is not configured, the card also checks the main entity's `remain_time` attribute.
+- **Run state**: the card reads the actual state string from the selected entity. The phase mapping fields determine which exact state activates each phase icon.
+- **Remote Start**: choose an entity and enter the exact active state value. Example: `on`, `true`, `remote_start`.
+- **Door Lock**: choose an entity and enter its exact locked state value. Example: `on`, `locked`, `true`.
+- **Lock while running**: enabled by default; the lock icon also lights while the card detects a running phase.
+- **Display text**: optionally map a dedicated entity to the green display text.
+- **Remaining time**: map a formatted time entity if available. Otherwise the card checks `remain_time` on the selected main appliance entity.
 
-State values are shown as provided by the integration. Supports LG ThinQ, SmartThings, MQTT, template sensors, and other integrations at the entity-mapping level.
+The card cannot infer data that an integration does not expose. It can read entity states and attributes available in Home Assistant, but it does not create missing integration entities.
 
-## Custom image
+## Image upload
 
-Choose **Machine appearance → Upload machine image**. PNG, JPEG, WebP, and SVG are supported, up to 1.5 MB. The image is embedded in the card's Lovelace configuration; it is not uploaded to Home Assistant Media. This keeps the card self-contained and avoids requiring server-side access. Large images increase dashboard configuration size, so resize images before uploading.
+The selected image is stored as a data URL inside the Lovelace card configuration. It is not uploaded to Home Assistant Media. PNG, JPEG, WebP and SVG are accepted, up to 1.5 MB. Large images increase dashboard configuration size.
 
-## Development
+## Validation
 
-Dependency-free single JavaScript module. Validate syntax with `node --check pst-washer-dryer-card.js`.
+Run:
+
+```bash
+node --check pst-washer-dryer-card.js
+```
+
+This package has been syntax-checked with Node.js. It has not yet been tested against a live Home Assistant instance; please validate entity mapping and layout in your dashboard before treating it as production-ready.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See `LICENSE`.
