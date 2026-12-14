@@ -1,10 +1,12 @@
 # PST Washer Dryer Card
 
-![PST Washer Dryer Card preview](assets/card-preview.png)
+**English** | [ภาษาไทย](README.th.md)
+
+![PST Washer Dryer Card preview](dist/assets/card-preview.png)
 
 Universal Home Assistant Lovelace card for washers, dryers and washer/dryer combos.
 
-**Version:** 0.3.1
+**Version:** 0.3.3
 
 ## Design and bundled assets
 
@@ -14,7 +16,7 @@ This release restores the visual assets from the upstream [phrz/lg-washer-dryer-
 - Original Wi-Fi and door-lock icons and their active-state variants
 - Original 7-segment WOFF font
 
-The original MIT license is included as `UPSTREAM-MIT-LICENSE.txt`. The 7-segment font attribution and SIL Open Font License are included under `assets/fonts/`.
+The original MIT license is included as `UPSTREAM-MIT-LICENSE.txt`. The 7-segment font attribution and SIL Open Font License are included under `dist/assets/fonts/`.
 
 The screenshot at the top of this README was supplied by the PST project owner and is used as the repository preview.
 
@@ -30,27 +32,8 @@ The screenshot at the top of this README was supplied by the PST project owner a
 - Door-lock icon can also illuminate while the machine is running.
 - Remaining time can be read from a selected entity or `remain_time` attribute.
 - Original 7-segment display font bundled locally; no external stylesheet resource required.
-
-## Update the existing PST repository
-
-Repository: https://github.com/PerfectSmartThing/pst-washer-dryer-card
-
-This is an update to the existing repository. Do not create a new repository.
-
-1. Download and extract the release ZIP.
-2. Open the existing GitHub repository.
-3. Upload/replace `pst-washer-dryer-card.js`, `README.md`, `package.json`, `hacs.json`, `LICENSE`, and `UPSTREAM-MIT-LICENSE.txt`.
-4. Upload the complete `assets/` folder, preserving its folder structure.
-5. Upload `ASSET-CREDITS.md`.
-6. Commit the changes to the existing `main` branch.
-7. In HACS, update or re-download PST Washer Dryer Card, then hard-refresh the browser.
-
-Keep these paths exactly as supplied:
-- `assets/backgrounds/`
-- `assets/lg-icons/`
-- `assets/fonts/`
-
-The card loads its assets relative to the JavaScript module, so the assets must remain in the same repository and folder structure.
+- Custom text for when the appliance is unavailable.
+- Adjustable display font size (50–200%).
 
 ## Add the card
 
@@ -76,6 +59,8 @@ options:
   lock_when_running: true
   show_details: false
   display_prefix: "18:88"
+  unavailable_text: "----"
+  font_size: 100
 ```
 
 Use the Visual Editor to select entities and map states. The YAML example is illustrative; use entity IDs that exist in your Home Assistant instance.
@@ -91,6 +76,10 @@ Use the Visual Editor to select entities and map states. The YAML example is ill
 - `remaining_time`: optional entity for the green 7-segment display.
 - `remote_start`: select the entity and configure its active state (for example `on`, `true` or `remote_start`).
 - `door_lock`: select the entity and configure its locked state (for example `on`, `locked` or `true`).
+- Multiple states per phase: use a YAML list in `mapping`, for example `dry: [heating_1, heating_2]`.
+- Idle states recognised by the card: `off`, `idle`, `standby`, `complete`, `completed`, `finished`, `unknown`, `unavailable`, `-`, `—`. Any other run state counts as running.
+- `unavailable_text`: shown when `run_state` (or `machine` if no run state is selected) is `unavailable`, `unknown` or missing. The 7-segment font has no Thai or Chinese characters.
+- `font_size`: display size as a percentage, scaled to the card width. Keep it at 100 or less for the washer/dryer combo layout.
 - `lock_when_running`: also lights the lock icon while a non-idle run state is active.
 - The card can only read states and attributes that the integration exposes. It cannot infer data that is not available in Home Assistant.
 
@@ -98,21 +87,21 @@ Use the Visual Editor to select entities and map states. The YAML example is ill
 
 The selected image is stored as a data URL in the Lovelace card configuration. It is not uploaded to Home Assistant Media. PNG, JPEG and WebP are accepted, up to 1.5 MB. A custom image overlays the appliance area of the selected background.
 
-## Validation and status
-
-Run `node --check pst-washer-dryer-card.js` to validate JavaScript syntax.
-
-This package has passed static JavaScript syntax and JSON validation. It has not yet been tested against a live Home Assistant instance. Validate entity mapping, display behavior and layout on your dashboard before production use.
 
 ## Credits and licenses
 
-See `ASSET-CREDITS.md`, `UPSTREAM-MIT-LICENSE.txt`, and `assets/fonts/OFL-1.1.txt`.
+See `ASSET-CREDITS.md`, `UPSTREAM-MIT-LICENSE.txt`, and `dist/assets/fonts/OFL-1.1.txt`.
 
 
-## v0.3.1 packaging and lifecycle fixes
+## Changelog
 
-- The JavaScript module and all required image/font assets are now together under `dist/`. This is required so HACS downloads the dependent files alongside the card.
-- The editor initializes default nested configuration before accessing `options.display_prefix`, including when Home Assistant assigns `hass` before calling `setConfig`.
-- Asset URLs remain relative to the JavaScript module, so they resolve from both `/local/.../dist/` and the HACS-installed folder.
+### v0.3.3
+- Added `unavailable_text` and `font_size` options.
+- Removed the fallback display text entity.
 
-For HACS Dashboard repositories, keep the JavaScript module and its dependent files together in `dist/`. Do not rely on root-level `assets/` being downloaded with a root-level JavaScript file.
+### v0.3.2
+- Removed the duplicate root-level JavaScript file so HACS installs the module and assets from `dist/`.
+- Fixed the 7-segment font not loading and the display digits not overlaying the background segments.
+- Fixed the visual editor redrawing on every state update.
+
+For HACS Dashboard repositories, keep the JavaScript module and its dependent files together in `dist/`. Do not add a copy of the JavaScript file at the repository root.
