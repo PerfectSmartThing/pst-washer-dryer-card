@@ -31,27 +31,6 @@ The screenshot at the top of this README was supplied by the PST project owner a
 - Remaining time can be read from a selected entity or `remain_time` attribute.
 - Original 7-segment display font bundled locally; no external stylesheet resource required.
 
-## Update the existing PST repository
-
-Repository: https://github.com/PerfectSmartThing/pst-washer-dryer-card
-
-This is an update to the existing repository. Do not create a new repository.
-
-1. Download and extract the release ZIP.
-2. Open the existing GitHub repository.
-3. Upload/replace `pst-washer-dryer-card.js`, `README.md`, `package.json`, `hacs.json`, `LICENSE`, and `UPSTREAM-MIT-LICENSE.txt`.
-4. Upload the complete `assets/` folder, preserving its folder structure.
-5. Upload `ASSET-CREDITS.md`.
-6. Commit the changes to the existing `main` branch.
-7. In HACS, update or re-download PST Washer Dryer Card, then hard-refresh the browser.
-
-Keep these paths exactly as supplied:
-- `assets/backgrounds/`
-- `assets/lg-icons/`
-- `assets/fonts/`
-
-The card loads its assets relative to the JavaScript module, so the assets must remain in the same repository and folder structure.
-
 ## Add the card
 
 ```yaml
