@@ -77,12 +77,6 @@ Use the Visual Editor to select entities and map states. The YAML example is ill
 
 The selected image is stored as a data URL in the Lovelace card configuration. It is not uploaded to Home Assistant Media. PNG, JPEG and WebP are accepted, up to 1.5 MB. A custom image overlays the appliance area of the selected background.
 
-## Validation and status
-
-Run `node --check pst-washer-dryer-card.js` to validate JavaScript syntax.
-
-This package has passed static JavaScript syntax and JSON validation. It has not yet been tested against a live Home Assistant instance. Validate entity mapping, display behavior and layout on your dashboard before production use.
-
 ## Credits and licenses
 
 See `ASSET-CREDITS.md`, `UPSTREAM-MIT-LICENSE.txt`, and `assets/fonts/OFL-1.1.txt`.
