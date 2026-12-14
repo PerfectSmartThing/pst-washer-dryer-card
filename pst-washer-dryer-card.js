@@ -1,292 +1,183 @@
-/* PST Washer Dryer Card
- * Universal Lovelace card with a display inspired by the visual layout of
- * phrz/lg-washer-dryer-card. PST implementation; no original source/assets copied.
+/* PST Washer Dryer Card v0.3.0
+ * Visual asset pack derived from phrz/lg-washer-dryer-card.
+ * Upstream MIT notice is included as UPSTREAM-MIT-LICENSE.txt.
  */
-const VERSION = "0.2.0";
-const DEFAULT_PHASES = {
-  sensing: ["detecting", "sensing"],
-  wash: ["washing", "wash"],
-  rinse: ["rinsing", "rinse"],
-  spin: ["spinning", "spin"],
-  dry: ["drying", "dry"],
-  cool: ["cooling", "cool"]
+const VERSION = "0.3.0";
+const asset = (path) => new URL(`./assets/${path}`, import.meta.url).href;
+const BG = {
+  washer: "backgrounds/hass-washer-card-bg.png",
+  washer_alt: "backgrounds/hass-washer-alt-card-bg.png",
+  washer_steel: "backgrounds/hass-washer-card-bg-steel.png",
+  frontload_steel: "backgrounds/hass-fl-washer-steel-card-bg.png",
+  frontload_silver: "backgrounds/hass-fl-washer-silver-steel-card-bg.png",
+  combo: "backgrounds/hass-combo-card-bg.png",
+  dryer: "backgrounds/hass-dryer-card-bg.png",
+  dryer_alt: "backgrounds/hass-dryer-alt-card-bg.png",
+  dryer_steel: "backgrounds/hass-dryer-card-bg-steel.png",
+  frontload_dryer: "backgrounds/hass-fl-dryer-steel-card-bg.png",
+  mini_washer: "backgrounds/hass-mini-washer-card-bg.png"
 };
 const DEFAULTS = {
   title: "Washer",
   variant: "washer",
+  background: "frontload_silver",
   entities: {},
   mapping: {
-    sensing: "Detecting",
-    wash: "Washing",
-    rinse: "Rinsing",
-    spin: "Spinning",
-    dry: "Drying",
-    cool: "Cooling",
-    remote_start: "on",
-    door_lock: "on"
+    sensing: "Detecting", wash: "Washing", rinse: "Rinsing", spin: "Spinning",
+    dry: "Drying", cool: "Cooling", remote_start: "on", door_lock: "on"
   },
-  options: { show_details: false, lock_when_running: true }
+  options: { show_details: false, lock_when_running: true, display_prefix: "18:88" }
 };
-
-const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c =>
-  ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-const norm = (v) => String(v ?? "").trim().toLowerCase();
-
+const norm = v => String(v ?? "").trim().toLowerCase();
+const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ICONS = {
+  sensing:["sensing.png","sensing-on.png"], wash:["wash.png","wash-on.png"],
+  rinse:["rinse.png","rinse-on.png"], spin:["spin.png","spin-on.png"],
+  dry:["dry.png","dry-on.png"], cool:["cool.png","cool-on.png"],
+  wifi:["wifi.png","wifi-on.png"], lock:["lock.png","lock-on.png"]
+};
 class PSTWasherDryerCard extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: "open" });
-    this._config = {};
-    this._hass = null;
-  }
-  setConfig(config) {
-    if (!config) throw new Error("Invalid PST Washer Dryer Card configuration");
-    this._config = {
-      ...DEFAULTS, ...config,
-      entities: { ...DEFAULTS.entities, ...(config.entities || {}) },
-      mapping: { ...DEFAULTS.mapping, ...(config.mapping || {}) },
-      options: { ...DEFAULTS.options, ...(config.options || {}) }
-    };
+  constructor(){super();this.attachShadow({mode:"open"});this._config={};}
+  setConfig(c){
+    if(!c)throw new Error("Invalid PST Washer Dryer Card configuration");
+    this._config={...DEFAULTS,...c,entities:{...DEFAULTS.entities,...(c.entities||{})},
+      mapping:{...DEFAULTS.mapping,...(c.mapping||{})},options:{...DEFAULTS.options,...(c.options||{})}};
     this._render();
   }
-  set hass(hass) { this._hass = hass; this._render(); }
-  getCardSize() { return this._config.options?.show_details ? 4 : 3; }
-  _entity(key) {
-    const id = this._config.entities?.[key];
-    return id && this._hass?.states?.[id] ? this._hass.states[id] : null;
+  set hass(h){this._hass=h;this._render();}
+  getCardSize(){return this._config.options?.show_details?4:3;}
+  _entity(k){const id=this._config.entities?.[k];return id&&this._hass?.states?.[id]||null;}
+  _state(k){return this._entity(k)?.state??"";}
+  _attribute(k,a){return this._entity(k)?.attributes?.[a]??"";}
+  _matches(k,value){const wanted=this._config.mapping?.[k];return Array.isArray(wanted)?wanted.some(x=>norm(x)===norm(value)):norm(wanted)===norm(value);}
+  _running(){
+    const v=norm(this._state("run_state")||this._state("state"));
+    return !!v&&!["-","—","off","idle","standby","complete","completed","finished","unknown","unavailable"].includes(v);
   }
-  _state(key) {
-    const s = this._entity(key);
-    return s ? s.state : "";
+  _remaining(){
+    const direct=this._state("remaining_time");if(direct)return direct;
+    const attr=this._attribute("machine","remain_time");if(attr)return String(attr).slice(0,5);
+    return this._state("display")||"";
   }
-  _attr(key, attr) {
-    const s = this._entity(key);
-    return s?.attributes?.[attr] ?? "";
+  _img(name,on=false){const pair=ICONS[name];return asset(`lg-icons/${pair[on?1:0]}`);}
+  _phaseOn(name){return this._matches(name,this._state("run_state"));}
+  _phase(name,top,left,width){
+    const on=this._phaseOn(name);
+    return `<img class="icon phase ${on?"active":""}" src="${this._img(name,on)}" style="top:${top}%;left:${left}%;width:${width}%" alt="${name}">`;
   }
-  _isMapped(key, actual) {
-    const expected = this._config.mapping?.[key];
-    if (Array.isArray(expected)) return expected.some(v => norm(v) === norm(actual));
-    return norm(expected) === norm(actual);
-  }
-  _phaseActive(phase, runState) {
-    const custom = this._config.mapping?.[phase];
-    if (custom && norm(custom) === norm(runState)) return true;
-    return (DEFAULT_PHASES[phase] || []).includes(norm(runState));
-  }
-  _running() {
-    const run = norm(this._state("run_state"));
-    const machine = norm(this._state("state"));
-    const stopWords = ["", "—", "-", "off", "idle", "standby", "complete", "completed", "finished", "unknown", "unavailable"];
-    if (!stopWords.includes(run)) return true;
-    return !stopWords.includes(machine) && ["on", "running", "active", "washing", "drying"].includes(machine);
-  }
-  _remote() { return !!this._state("remote_start") && this._isMapped("remote_start", this._state("remote_start")); }
-  _locked() {
-    const direct = this._state("door_lock");
-    const directLocked = !!direct && this._isMapped("door_lock", direct);
-    return directLocked || (!!this._config.options?.lock_when_running && this._running());
-  }
-  _remaining() {
-    const direct = this._state("remaining_time");
-    if (direct) return direct;
-    const s = this._entity("machine");
-    const remain = s?.attributes?.remain_time;
-    if (remain) return String(remain).split(":").slice(0, 2).join(":");
-    return "";
-  }
-  _phaseLabel(run) {
-    const phases = ["sensing","wash","rinse","spin","dry","cool"];
-    const found = phases.find(p => this._phaseActive(p, run));
-    return found ? pLabel(found) : (run || "—");
-  }
-  _render() {
-    if (!this.shadowRoot) return;
-    const c = this._config, run = this._state("run_state"), state = run || this._state("state") || "—";
-    const active = Object.fromEntries(["sensing","wash","rinse","spin","dry","cool"].map(p => [p, this._phaseActive(p, run)]));
-    const steps = [
-      ["sensing","Sensing"],["wash","Wash"],["rinse","Rinse"],["spin","Spin"],
-      ...(c.variant === "washer_dryer" || c.variant === "dryer" ? [["dry","Dry"],["cool","Cool"]] : [])
-    ];
-    const stepSvg = (name) => {
-      const icons = {
-        sensing:'<path d="M20 14h60M28 14l-8 12m52-12 8 12M50 28a20 20 0 1 0 0 40 20 20 0 0 0 0-40Zm0 20 13-9-7 15"/>',
-        wash:'<path d="M15 25h70v18H15zM22 43l-5 27h66l-5-27M35 25q5 15 15 0 10 15 15 0"/>',
-        rinse:'<path d="M15 25h70v18H15zM22 43l-5 27h66l-5-27M35 25q5 15 15 0 10 15 15 0"/>',
-        spin:'<path d="M15 25h70v18H15zM22 43l-5 27h66l-5-27"/><path d="M55 52a13 13 0 1 0 13-13 13 13 0 0 0-13 13Z"/>',
-        dry:'<path d="M15 25h70v18H15zM22 43l-5 27h66l-5-27"/><path d="M35 54q8-12 16 0t16 0"/>',
-        cool:'<path d="M50 30v38M34 39l32 20M66 39 34 59M42 25l8 5 8-5M42 73l8-5 8 5"/>'
-      };
-      return `<svg viewBox="0 0 100 90" aria-hidden="true">${icons[name] || icons.wash}</svg>`;
-    };
-    const stepsHtml = steps.map(([key,label]) => `<div class="step ${active[key] ? "active" : ""}">${stepSvg(key)}<span>${label}</span></div>`).join("");
-    const time = this._remaining();
-    const display = time || this._state("display") || "—";
-    const machineImage = c.image || DEFAULT_MACHINE;
-    const details = c.options?.show_details ? this._details() : "";
-    this.shadowRoot.innerHTML = `
-      <style>
-        :host{display:block;--pst-bg:#222;--pst-muted:#454545;--pst-lit:#f32768;--pst-green:#8df427;color:var(--primary-text-color)}
-        *{box-sizing:border-box}
-        .panel{position:relative;display:grid;grid-template-columns:23% 1fr;gap:1.4%;align-items:center;
-          aspect-ratio:2.4 / 1;min-height:0;padding:4.4% 2.1%;background:var(--pst-bg);
-          border-radius:clamp(20px,4vw,42px);overflow:hidden}
-        .machine-wrap{height:100%;min-height:150px;display:flex;align-items:center;justify-content:center}
-        .machine{display:block;width:100%;height:100%;max-height:310px;object-fit:contain}
-        .right{min-width:0;display:grid;grid-template-rows:1fr auto;gap:12%}
-        .steps{display:grid;grid-template-columns:repeat(${steps.length},minmax(0,1fr));align-items:center;gap:1%}
-        .step{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;color:#424242;transition:color .2s}
-        .step svg{width:min(100%,90px);height:auto;max-height:90px;fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
-        .step span{font-size:clamp(12px,4.5vw,42px);font-weight:400;white-space:nowrap;letter-spacing:-.04em}
-        .step.active{color:#bfc0c2}
-        .step.active svg{filter:drop-shadow(0 0 2px #777)}
-        .bottom{display:grid;grid-template-columns:13% 13% 1fr 18%;gap:3%;align-items:center;min-width:0}
-        .status-icon{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;color:#454545}
-        .status-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
-        .status-icon.on{color:var(--pst-lit)}
-        .lock.on{color:#555}
-        .time{font-family:"Courier New",monospace;font-weight:700;font-size:clamp(22px,5.6vw,54px);letter-spacing:.015em;
-          color:#555;white-space:nowrap;text-align:right;overflow:hidden}
-        .time .lit{color:var(--pst-green);text-shadow:0 0 2px #8df427}
-        .details{margin-top:8px;border-radius:0 0 16px 16px;background:var(--card-background-color);padding:10px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-        .detail{min-width:0}.detail small{display:block;color:var(--secondary-text-color)}.detail b{overflow-wrap:anywhere}
-        @media(max-width:520px){.panel{grid-template-columns:24% 1fr;padding:5% 2%;min-height:170px}.right{gap:8%}
-          .step span{font-size:clamp(10px,3.7vw,18px)}.bottom{grid-template-columns:13% 13% 1fr 18%;gap:2%}
-          .details{grid-template-columns:repeat(2,1fr)}}
-      </style>
-      <ha-card>
-        <div class="panel">
-          <div class="machine-wrap"><img class="machine" src="${esc(machineImage)}" alt="Washer or dryer"></div>
-          <div class="right">
-            <div class="steps">${stepsHtml}</div>
-            <div class="bottom">
-              <div class="status-icon wifi ${this._remote() ? "on" : ""}" title="Remote start">
-                <svg viewBox="0 0 100 100"><path d="M8 34Q50-2 92 34M22 51Q50 27 78 51M37 68Q50 57 63 68"/><circle cx="50" cy="84" r="5" fill="currentColor" stroke="none"/></svg>
-              </div>
-              <div class="status-icon lock ${this._locked() ? "on" : ""}" title="Door locked">
-                <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43"/><path d="M18 54h25l9-10h13l7 10h10M57 54l8 10M30 30l40 40"/></svg>
-              </div>
-              <div class="time">${esc(display)}</div>
-              <div class="time"><span class="lit">${esc(this._state("display_state") || (this._running() ? "On" : "Off"))}</span></div>
-            </div>
-          </div>
-        </div>
-        ${details}
-      </ha-card>`;
-  }
-  _details() {
-    const rows = [["Cycle","cycle"],["Temperature","temperature"],["Spin speed","spin_speed"],["Door","door_status"],["State","run_state"]];
-    const html = rows.filter(([,k]) => this._config.entities?.[k]).map(([label,key]) =>
-      `<div class="detail"><small>${label}</small><b>${esc(this._state(key) || "—")}</b></div>`).join("");
-    return html ? `<div class="details">${html}</div>` : "";
-  }
-  static getConfigElement() { return document.createElement("pst-washer-dryer-card-editor"); }
-  static getStubConfig() { return { ...DEFAULTS }; }
-}
-function pLabel(p) { return ({sensing:"Sensing",wash:"Wash",rinse:"Rinse",spin:"Spin",dry:"Dry",cool:"Cool"})[p] || p; }
-
-const DEFAULT_MACHINE = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 360"><defs><linearGradient id="g" x2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d7d7d7"/></linearGradient><radialGradient id="d"><stop stop-color="#66717e"/><stop offset=".72" stop-color="#15191f"/><stop offset="1" stop-color="#090b0e"/></radialGradient></defs><rect x="3" y="2" width="214" height="356" rx="5" fill="url(#g)" stroke="#aaa"/><rect x="10" y="10" width="200" height="46" fill="#eee"/><circle cx="110" cy="33" r="16" fill="#ddd" stroke="#777" stroke-width="3"/><rect x="150" y="17" width="52" height="30" rx="2" fill="#17191c"/><text x="176" y="37" fill="#8df427" font-size="13" text-anchor="middle">1:35</text><circle cx="110" cy="202" r="91" fill="#343b44" stroke="#777" stroke-width="5"/><circle cx="110" cy="202" r="78" fill="url(#d)" stroke="#aeb4ba" stroke-width="3"/><ellipse cx="110" cy="202" rx="48" ry="65" fill="#64717e" opacity=".22"/><path d="M60 180q50-55 100 0M65 224q45 35 90 0" fill="none" stroke="#aab4c0" stroke-width="4" opacity=".3"/><rect x="164" y="316" width="40" height="29" rx="3" fill="#eee" stroke="#aaa"/></svg>`);
-
-class PSTWasherDryerCardEditor extends HTMLElement {
-  constructor() { super(); this.attachShadow({mode:"open"}); this._config = {}; }
-  setConfig(c) {
-    this._config = {
-      ...DEFAULTS, ...(c || {}),
-      entities:{...DEFAULTS.entities,...(c?.entities||{})},
-      mapping:{...DEFAULTS.mapping,...(c?.mapping||{})},
-      options:{...DEFAULTS.options,...(c?.options||{})}
-    };
-    this._render();
-  }
-  set hass(h) { this._hass = h; this._render(); }
-  _fire() { this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:this._config},bubbles:true,composed:true})); }
-  _set(path,value) {
-    const [group,key] = path.split(".");
-    this._config[group] = {...(this._config[group]||{}),[key]:value};
-    this._fire();
-  }
-  _render() {
-    if (!this.shadowRoot || !this._hass) return;
-    const entityFields = [
-      ["machine","Main appliance entity (optional; reads attributes)"],
-      ["state","Machine state"],["run_state","Run / program phase state"],
-      ["remaining_time","Remaining time"],["display","Display text (optional)"],
-      ["display_state","Green display state (optional)"],["remote_start","Remote Start"],
-      ["door_lock","Door lock"],["cycle","Current cycle"],["temperature","Temperature"],
-      ["spin_speed","Spin speed"],["door_status","Door status"]
-    ];
-    const mappingFields = [
-      ["sensing","Sensing state"],["wash","Wash state"],["rinse","Rinse state"],
-      ["spin","Spin state"],["dry","Dry state"],["cool","Cooling state"],
-      ["remote_start","Remote Start active state"],["door_lock","Door locked state"]
-    ];
-    this.shadowRoot.innerHTML = `<style>
-      :host{display:block;color:var(--primary-text-color)}*{box-sizing:border-box}
-      .wrap{display:grid;gap:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-      label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
-      input[type=text],select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color);font:inherit}
-      .field{min-width:0}h3{font-size:15px;margin:8px 0 0}.hint,small{color:var(--secondary-text-color);font-size:12px}
-      .upload{border:1px dashed var(--divider-color);border-radius:10px;padding:12px}
-      img{max-width:180px;max-height:180px;object-fit:contain;display:block;margin:8px 0}
-      button{border:0;border-radius:8px;padding:8px 12px;background:var(--primary-color);color:white;cursor:pointer;margin:8px 6px 0 0}
-      .check{display:flex;align-items:center;gap:8px;font-size:13px}
-      @media(max-width:520px){.grid{grid-template-columns:1fr}}
+  _render(){
+    if(!this.shadowRoot)return;
+    const c=this._config,variant=c.variant||"washer",isCombo=variant==="washer_dryer";
+    const phases=variant==="dryer"?[["dry",33,69],["cool",33,87]]:isCombo?
+      [["sensing",33,33],["wash",33,51],["rinse",33,69],["spin",33,87],["dry",73,59],["cool",73,67]]:
+      [["sensing",33,33],["wash",33,51],["rinse",33,69],["spin",33,87]];
+    const icons=phases.map(([n,t,l])=>this._phase(n,t,l,variant==="dryer"?20:(n==="dry"||n==="cool"?10:20))).join("");
+    const remote=this._matches("remote_start",this._state("remote_start"));
+    const lock=this._matches("door_lock",this._state("door_lock"))||(c.options.lock_when_running&&this._running());
+    const time=this._remaining();
+    const prefix=c.options.display_prefix??"18:88";
+    const bg=asset(BG[c.background]||BG.frontload_silver);
+    const customImg=c.image?`<div class="custom-machine"><img src="${esc(c.image)}" alt="Custom appliance"></div>`:"";
+    const details=c.options.show_details?this._details():"";
+    const displayText=this._state("display_state")||(this._running()?"On":"Off");
+    this.shadowRoot.innerHTML=`
+    <style>
+      @font-face{font-family:pst-segment7;src:url("${asset("fonts/7segment.woff")}") format("woff");font-display:swap}
+      :host{display:block;--pst-pink:#f32768;--pst-green:#8df427}
+      ha-card{overflow:hidden;background:transparent;box-shadow:none}
+      .scene{position:relative;width:100%;aspect-ratio:2.4/1;background:#222 url("${bg}") center/100% 100% no-repeat;border-radius:clamp(18px,4vw,40px);overflow:hidden}
+      .icon{position:absolute;height:auto;transform:translate(-50%,-50%);image-rendering:crisp-edges;object-fit:contain}
+      .phase{pointer-events:none}
+      .wifi{top:73%;left:32%;width:10%}
+      .wifi.active{filter:brightness(0) saturate(100%) invert(28%) sepia(94%) saturate(3984%) hue-rotate(320deg) brightness(99%) contrast(103%)}
+      .lock{top:73%;left:45%;width:10%}
+      .lock.active{filter:brightness(1.2)}
+      .display{position:absolute;top:74%;left:95%;transform:translate(-100%,-50%);display:flex;align-items:center;gap:.02em;
+        font-family:pst-segment7,"Courier New",monospace;font-size:clamp(17px,5.2vw,50px);line-height:1;white-space:nowrap}
+      .ghost{color:#555;opacity:.9}.live{color:var(--pst-green)}
+      .custom-machine{position:absolute;left:1.3%;top:11%;width:21%;height:78%;display:flex;align-items:center;justify-content:center;background:#222}
+      .custom-machine img{max-width:100%;max-height:100%;object-fit:contain}
+      .details{background:var(--card-background-color);padding:10px 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+      .detail{min-width:0}.detail small{display:block;color:var(--secondary-text-color)}.detail b{overflow-wrap:anywhere}
+      @media(max-width:520px){.display{font-size:5.1vw}.details{grid-template-columns:repeat(2,minmax(0,1fr))}}
     </style>
-    <div class="wrap">
-      <div class="grid">
-        <div class="field"><label>Card title</label><input id="title" type="text"></div>
-        <div class="field"><label>Appliance layout</label><select id="variant"><option value="washer">Washer</option><option value="dryer">Dryer</option><option value="washer_dryer">Washer / Dryer combo</option></select></div>
-      </div>
-      <h3>Entity mapping</h3><div class="hint">เลือก Entity ของอุปกรณ์ได้โดยตรง การ์ดอ่าน State และ Attributes จาก Home Assistant โดยไม่ต้องสร้าง Template Sensor เพิ่ม (ถ้า integration เปิดเผยข้อมูลนั้น)</div>
-      <div id="entities" class="wrap"></div>
-      <h3>State mapping</h3><div class="hint">พิมพ์ State จริงที่ Entity ส่งมา เช่น Washing, wash, RUNNING หรือ on ให้ตรงกับอุปกรณ์ของคุณ</div>
-      <div id="mappings" class="grid"></div>
-      <h3>Machine appearance</h3>
-      <div class="upload"><label for="image">Upload machine image</label><input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
-        <small>PNG, JPEG, WebP หรือ SVG สูงสุด 1.5 MB เก็บอยู่ใน Dashboard configuration</small>
-        <img id="preview" alt="Image preview" hidden><button id="reset" type="button">Reset image</button></div>
+    <ha-card>
+      <div class="scene" role="img" aria-label="${esc(c.title||"Washer Dryer")}">
+        ${customImg}${icons}
+        <img class="icon wifi ${remote?"active":""}" src="${this._img("wifi",remote)}" alt="Remote start">
+        <img class="icon lock ${lock?"active":""}" src="${this._img("lock",lock)}" alt="Door lock">
+        <div class="display"><span class="ghost">${esc(prefix)}</span><span class="live">${esc(time||displayText)}</span></div>
+      </div>${details}
+    </ha-card>`;
+  }
+  _details(){
+    const rows=[["Current cycle","cycle"],["Water temperature","temperature"],["Spin speed","spin_speed"],["Dry level","dry_level"],["Current state","run_state"],["Door status","door_status"]];
+    return `<div class="details">${rows.filter(([,k])=>this._config.entities?.[k]).map(([label,k])=>
+      `<div class="detail"><small>${label}</small><b>${esc(this._state(k)||"—")}</b></div>`).join("")}</div>`;
+  }
+  static getConfigElement(){return document.createElement("pst-washer-dryer-card-editor");}
+  static getStubConfig(){return {...DEFAULTS};}
+}
+class PSTWasherDryerCardEditor extends HTMLElement{
+  constructor(){super();this.attachShadow({mode:"open"});this._config={};}
+  setConfig(c){this._config={...DEFAULTS,...(c||{}),entities:{...DEFAULTS.entities,...(c?.entities||{})},mapping:{...DEFAULTS.mapping,...(c?.mapping||{})},options:{...DEFAULTS.options,...(c?.options||{})}};this._render();}
+  set hass(h){this._hass=h;this._render();}
+  _fire(){this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:this._config},bubbles:true,composed:true}));}
+  _set(group,key,value){this._config[group]={...(this._config[group]||{}),[key]:value};this._fire();}
+  _render(){
+    if(!this.shadowRoot||!this._hass)return;
+    const entityFields=[["machine","Main appliance (for attributes)"],["run_state","Run / phase state"],["remaining_time","Remaining time"],["display","Fallback display text"],["display_state","Green display state"],["remote_start","Remote Start"],["door_lock","Door lock"],["cycle","Current cycle"],["temperature","Water temperature"],["spin_speed","Spin speed"],["dry_level","Dry level"],["door_status","Door status"]];
+    const mappings=[["sensing","Sensing"],["wash","Wash"],["rinse","Rinse"],["spin","Spin"],["dry","Dry"],["cool","Cool"],["remote_start","Remote Start active"],["door_lock","Door locked"]];
+    const backgroundOptions=Object.entries({washer:"Washer (top load)",washer_alt:"Washer alternate",washer_steel:"Washer steel",frontload_steel:"Front-load steel",frontload_silver:"Front-load silver (default)",combo:"Washer / dryer combo",dryer:"Dryer",dryer_alt:"Dryer alternate",dryer_steel:"Dryer steel",frontload_dryer:"Front-load dryer",mini_washer:"Mini washer"});
+    this.shadowRoot.innerHTML=`<style>
+      :host{display:block;color:var(--primary-text-color)}*{box-sizing:border-box}.wrap{display:grid;gap:12px}
+      .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{min-width:0}
+      label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+      input[type=text],select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color);font:inherit}
+      h3{font-size:15px;margin:8px 0 0}.hint,small{color:var(--secondary-text-color);font-size:12px}
+      .upload{border:1px dashed var(--divider-color);border-radius:10px;padding:12px}
+      img{max-width:180px;max-height:130px;object-fit:contain;display:block;margin:8px 0}
+      button{border:0;border-radius:8px;padding:8px 12px;background:var(--primary-color);color:white;cursor:pointer;margin:8px 6px 0 0}
+      .check{display:flex;align-items:center;gap:8px;font-size:13px}@media(max-width:520px){.grid{grid-template-columns:1fr}}
+    </style><div class="wrap">
+      <h3>Appliance appearance</h3>
+      <div class="grid"><div class="field"><label>Card layout</label><select id="variant"><option value="washer">Washer</option><option value="dryer">Dryer</option><option value="washer_dryer">Washer / Dryer combo</option></select></div>
+      <div class="field"><label>Default background / appliance image</label><select id="background">${backgroundOptions.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></div></div>
+      <div class="upload"><label>Custom appliance image (optional)</label><input id="image" type="file" accept="image/png,image/jpeg,image/webp">
+      <small>PNG, JPEG or WebP up to 1.5 MB. Stored in the Lovelace card configuration.</small><img id="preview" hidden><button id="reset" type="button">Use selected background image</button></div>
+      <h3>Entity mapping</h3><div class="hint">Select entities directly. The card reads their current states and attributes from Home Assistant.</div><div id="entities" class="wrap"></div>
+      <h3>State mapping</h3><div class="hint">Enter the exact state text emitted by your integration. Matching is case-insensitive.</div><div id="mappings" class="grid"></div>
       <h3>Display options</h3>
+      <div class="field"><label>Display background text</label><input id="prefix" type="text" placeholder="18:88"></div>
       <label class="check"><input id="details" type="checkbox"> Show appliance details below the display</label>
-      <label class="check"><input id="lockrunning" type="checkbox"> Show lock icon while the appliance is running (in addition to door-lock state)</label>
+      <label class="check"><input id="lockrunning" type="checkbox"> Show lock icon while the appliance is running</label>
     </div>`;
-    const q = s => this.shadowRoot.querySelector(s);
-    q("#title").value = this._config.title || "";
-    q("#title").addEventListener("change",e=>{this._config.title=e.target.value;this._fire();});
-    q("#variant").value = this._config.variant || "washer";
+    const q=s=>this.shadowRoot.querySelector(s);
+    q("#variant").value=this._config.variant||"washer";q("#background").value=this._config.background||"frontload_silver";
     q("#variant").addEventListener("change",e=>{this._config.variant=e.target.value;this._fire();});
-    const entities = q("#entities");
-    entityFields.forEach(([key,label])=>{
-      const box=document.createElement("div"),lab=document.createElement("label"),picker=document.createElement("ha-entity-picker");
-      box.className="field";lab.textContent=label;picker.hass=this._hass;picker.allowCustomEntity=true;
-      picker.value=this._config.entities?.[key]||"";
-      picker.addEventListener("value-changed",e=>this._set("entities."+key,e.detail.value||""));
-      box.append(lab,picker);entities.append(box);
-    });
+    q("#background").addEventListener("change",e=>{this._config.background=e.target.value;this._fire();});
+    const entities=q("#entities");
+    entityFields.forEach(([key,label])=>{const box=document.createElement("div"),lab=document.createElement("label"),picker=document.createElement("ha-entity-picker");
+      box.className="field";lab.textContent=label;picker.hass=this._hass;picker.allowCustomEntity=true;picker.value=this._config.entities?.[key]||"";
+      picker.addEventListener("value-changed",e=>this._set("entities",key,e.detail.value||""));box.append(lab,picker);entities.append(box);});
     const maps=q("#mappings");
-    mappingFields.forEach(([key,label])=>{
-      const box=document.createElement("div"),lab=document.createElement("label"),input=document.createElement("input");
+    mappings.forEach(([key,label])=>{const box=document.createElement("div"),lab=document.createElement("label"),input=document.createElement("input");
       box.className="field";lab.textContent=label;input.type="text";input.value=this._config.mapping?.[key]??"";
-      input.addEventListener("change",e=>this._set("mapping."+key,e.target.value.trim()));
-      box.append(lab,input);maps.append(box);
-    });
-    q("#details").checked=!!this._config.options?.show_details;
-    q("#details").addEventListener("change",e=>this._set("options.show_details",e.target.checked));
-    q("#lockrunning").checked=!!this._config.options?.lock_when_running;
-    q("#lockrunning").addEventListener("change",e=>this._set("options.lock_when_running",e.target.checked));
-    const preview=q("#preview");
-    if(this._config.image){preview.src=this._config.image;preview.hidden=false;}
-    q("#image").addEventListener("change",async e=>{
-      const f=e.target.files?.[0];if(!f)return;
-      if(f.size>1.5*1024*1024){alert("Choose an image smaller than 1.5 MB.");e.target.value="";return;}
-      if(!/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)){alert("Unsupported image format.");return;}
-      const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);});
-      this._config.image=data;preview.src=data;preview.hidden=false;this._fire();
-    });
+      input.addEventListener("change",e=>this._set("mapping",key,e.target.value.trim()));box.append(lab,input);maps.append(box);});
+    q("#prefix").value=this._config.options.display_prefix??"18:88";
+    q("#prefix").addEventListener("change",e=>this._set("options","display_prefix",e.target.value));
+    q("#details").checked=!!this._config.options.show_details;q("#details").addEventListener("change",e=>this._set("options","show_details",e.target.checked));
+    q("#lockrunning").checked=!!this._config.options.lock_when_running;q("#lockrunning").addEventListener("change",e=>this._set("options","lock_when_running",e.target.checked));
+    const preview=q("#preview");if(this._config.image){preview.src=this._config.image;preview.hidden=false;}
+    q("#image").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;
+      if(f.size>1.5*1024*1024){alert("Image must be smaller than 1.5 MB.");return;}
+      const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});
+      this._config.image=data;preview.src=data;preview.hidden=false;this._fire();});
     q("#reset").addEventListener("click",()=>{delete this._config.image;preview.removeAttribute("src");preview.hidden=true;this._fire();});
   }
 }
-if (!customElements.get("pst-washer-dryer-card")) customElements.define("pst-washer-dryer-card",PSTWasherDryerCard);
-if (!customElements.get("pst-washer-dryer-card-editor")) customElements.define("pst-washer-dryer-card-editor",PSTWasherDryerCardEditor);
-window.customCards = window.customCards || [];
-window.customCards.push({type:"pst-washer-dryer-card",name:"PST Washer Dryer Card",description:"Universal washer/dryer display with editable state mapping.",preview:true});
+if(!customElements.get("pst-washer-dryer-card"))customElements.define("pst-washer-dryer-card",PSTWasherDryerCard);
+if(!customElements.get("pst-washer-dryer-card-editor"))customElements.define("pst-washer-dryer-card-editor",PSTWasherDryerCardEditor);
+window.customCards=window.customCards||[];
+window.customCards.push({type:"pst-washer-dryer-card",name:"PST Washer Dryer Card",description:"Universal washer/dryer card using original upstream visual assets.",preview:true});
 console.info(`PST Washer Dryer Card ${VERSION} loaded`);
