@@ -1,8 +1,8 @@
-/* PST Washer Dryer Card v0.3.0
+/* PST Washer Dryer Card v0.3.2
  * Visual asset pack derived from phrz/lg-washer-dryer-card.
  * Upstream MIT notice is included as UPSTREAM-MIT-LICENSE.txt.
  */
-const VERSION = "0.3.0";
+const VERSION = "0.3.2";
 const asset = (path) => new URL(`./assets/${path}`, import.meta.url).href;
 const BG = {
   washer: "backgrounds/hass-washer-card-bg.png",
@@ -28,6 +28,8 @@ const DEFAULTS = {
   },
   options: { show_details: false, lock_when_running: true, display_prefix: "18:88" }
 };
+// @font-face inside a shadow root is ignored by browsers, so register the font on the document
+if(window.FontFace){const font=new FontFace("pst-segment7",`url("${asset("fonts/7segment.woff")}")`);document.fonts.add(font);font.load().catch(()=>{});}
 const norm = v => String(v ?? "").trim().toLowerCase();
 const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ICONS = {
@@ -87,7 +89,6 @@ class PSTWasherDryerCard extends HTMLElement {
     const displayText=this._state("display_state")||(this._running()?"On":"Off");
     this.shadowRoot.innerHTML=`
     <style>
-      @font-face{font-family:pst-segment7;src:url("${asset("fonts/7segment.woff")}") format("woff");font-display:swap}
       :host{display:block;--pst-pink:#f32768;--pst-green:#8df427}
       ha-card{overflow:hidden;background:transparent;box-shadow:none}
       .scene{position:relative;width:100%;aspect-ratio:2.4/1;background:#222 url("${bg}") center/100% 100% no-repeat;border-radius:clamp(18px,4vw,40px);overflow:hidden}
@@ -97,9 +98,9 @@ class PSTWasherDryerCard extends HTMLElement {
       .wifi.active{filter:brightness(0) saturate(100%) invert(28%) sepia(94%) saturate(3984%) hue-rotate(320deg) brightness(99%) contrast(103%)}
       .lock{top:73%;left:45%;width:10%}
       .lock.active{filter:brightness(1.2)}
-      .display{position:absolute;top:74%;left:95%;transform:translate(-100%,-50%);display:flex;align-items:center;gap:.02em;
+      .display{position:absolute;top:74%;left:95%;transform:translate(-100%,-50%);display:grid;justify-items:end;align-items:center;
         font-family:pst-segment7,"Courier New",monospace;font-size:clamp(17px,5.2vw,50px);line-height:1;white-space:nowrap}
-      .ghost{color:#555;opacity:.9}.live{color:var(--pst-green)}
+      .ghost,.live{grid-area:1/1}.live{z-index:1}.ghost{color:#555;opacity:.9}.live{color:var(--pst-green)}
       .custom-machine{position:absolute;left:1.3%;top:11%;width:21%;height:78%;display:flex;align-items:center;justify-content:center;background:#222}
       .custom-machine img{max-width:100%;max-height:100%;object-fit:contain}
       .details{background:var(--card-background-color);padding:10px 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -126,11 +127,22 @@ class PSTWasherDryerCard extends HTMLElement {
 class PSTWasherDryerCardEditor extends HTMLElement{
   constructor(){super();this.attachShadow({mode:"open"});this._config={...DEFAULTS,entities:{},mapping:{...DEFAULTS.mapping},options:{...DEFAULTS.options}};}
   setConfig(c){this._config={...DEFAULTS,...(c||{}),entities:{...DEFAULTS.entities,...(c?.entities||{})},mapping:{...DEFAULTS.mapping,...(c?.mapping||{})},options:{...DEFAULTS.options,...(c?.options||{})}};this._render();}
-  set hass(h){this._hass=h;this._render();}
+  set hass(h){
+    this._hass=h;
+    if(this._built)this.shadowRoot.querySelectorAll("ha-entity-picker").forEach(p=>p.hass=h);
+    else this._render();
+  }
+  async _loadPickers(){
+    if(customElements.get("ha-entity-picker")||!window.loadCardHelpers)return;
+    const helpers=await window.loadCardHelpers();
+    const card=await helpers.createCardElement({type:"entities",entities:[]});
+    await card.constructor.getConfigElement();
+  }
   _fire(){this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:this._config},bubbles:true,composed:true}));}
-  _set(group,key,value){this._config[group]={...(this._config[group]||{}),[key]:value};this._fire();}
+  _set(group,key,value){this._config={...this._config,[group]:{...(this._config[group]||{}),[key]:value}};this._fire();}
   _render(){
     if(!this.shadowRoot||!this._hass)return;
+    this._built=true;this._loadPickers();
     this._config={...DEFAULTS,...(this._config||{}),
       entities:{...DEFAULTS.entities,...(this._config?.entities||{})},
       mapping:{...DEFAULTS.mapping,...(this._config?.mapping||{})},
@@ -163,8 +175,8 @@ class PSTWasherDryerCardEditor extends HTMLElement{
     </div>`;
     const q=s=>this.shadowRoot.querySelector(s);
     q("#variant").value=this._config.variant||"washer";q("#background").value=this._config.background||"frontload_silver";
-    q("#variant").addEventListener("change",e=>{this._config.variant=e.target.value;this._fire();});
-    q("#background").addEventListener("change",e=>{this._config.background=e.target.value;this._fire();});
+    q("#variant").addEventListener("change",e=>{this._config={...this._config,variant:e.target.value};this._fire();});
+    q("#background").addEventListener("change",e=>{this._config={...this._config,background:e.target.value};this._fire();});
     const entities=q("#entities");
     entityFields.forEach(([key,label])=>{const box=document.createElement("div"),lab=document.createElement("label"),picker=document.createElement("ha-entity-picker");
       box.className="field";lab.textContent=label;picker.hass=this._hass;picker.allowCustomEntity=true;picker.value=this._config.entities?.[key]||"";
@@ -181,8 +193,8 @@ class PSTWasherDryerCardEditor extends HTMLElement{
     q("#image").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;
       if(f.size>1.5*1024*1024){alert("Image must be smaller than 1.5 MB.");return;}
       const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});
-      this._config.image=data;preview.src=data;preview.hidden=false;this._fire();});
-    q("#reset").addEventListener("click",()=>{delete this._config.image;preview.removeAttribute("src");preview.hidden=true;this._fire();});
+      this._config={...this._config,image:data};preview.src=data;preview.hidden=false;this._fire();});
+    q("#reset").addEventListener("click",()=>{const{image,...rest}=this._config;this._config=rest;preview.removeAttribute("src");preview.hidden=true;this._fire();});
   }
 }
 if(!customElements.get("pst-washer-dryer-card"))customElements.define("pst-washer-dryer-card",PSTWasherDryerCard);
