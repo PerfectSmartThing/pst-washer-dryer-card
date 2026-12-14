@@ -4,7 +4,7 @@
 
 Universal Home Assistant Lovelace card for washers, dryers and washer/dryer combos.
 
-**Version:** 0.3.0
+**Version:** 0.3.1
 
 ## Design and bundled assets
 
@@ -30,6 +30,27 @@ The screenshot at the top of this README was supplied by the PST project owner a
 - Door-lock icon can also illuminate while the machine is running.
 - Remaining time can be read from a selected entity or `remain_time` attribute.
 - Original 7-segment display font bundled locally; no external stylesheet resource required.
+
+## Update the existing PST repository
+
+Repository: https://github.com/PerfectSmartThing/pst-washer-dryer-card
+
+This is an update to the existing repository. Do not create a new repository.
+
+1. Download and extract the release ZIP.
+2. Open the existing GitHub repository.
+3. Upload/replace `pst-washer-dryer-card.js`, `README.md`, `package.json`, `hacs.json`, `LICENSE`, and `UPSTREAM-MIT-LICENSE.txt`.
+4. Upload the complete `assets/` folder, preserving its folder structure.
+5. Upload `ASSET-CREDITS.md`.
+6. Commit the changes to the existing `main` branch.
+7. In HACS, update or re-download PST Washer Dryer Card, then hard-refresh the browser.
+
+Keep these paths exactly as supplied:
+- `assets/backgrounds/`
+- `assets/lg-icons/`
+- `assets/fonts/`
+
+The card loads its assets relative to the JavaScript module, so the assets must remain in the same repository and folder structure.
 
 ## Add the card
 
@@ -77,6 +98,21 @@ Use the Visual Editor to select entities and map states. The YAML example is ill
 
 The selected image is stored as a data URL in the Lovelace card configuration. It is not uploaded to Home Assistant Media. PNG, JPEG and WebP are accepted, up to 1.5 MB. A custom image overlays the appliance area of the selected background.
 
+## Validation and status
+
+Run `node --check pst-washer-dryer-card.js` to validate JavaScript syntax.
+
+This package has passed static JavaScript syntax and JSON validation. It has not yet been tested against a live Home Assistant instance. Validate entity mapping, display behavior and layout on your dashboard before production use.
+
 ## Credits and licenses
 
 See `ASSET-CREDITS.md`, `UPSTREAM-MIT-LICENSE.txt`, and `assets/fonts/OFL-1.1.txt`.
+
+
+## v0.3.1 packaging and lifecycle fixes
+
+- The JavaScript module and all required image/font assets are now together under `dist/`. This is required so HACS downloads the dependent files alongside the card.
+- The editor initializes default nested configuration before accessing `options.display_prefix`, including when Home Assistant assigns `hass` before calling `setConfig`.
+- Asset URLs remain relative to the JavaScript module, so they resolve from both `/local/.../dist/` and the HACS-installed folder.
+
+For HACS Dashboard repositories, keep the JavaScript module and its dependent files together in `dist/`. Do not rely on root-level `assets/` being downloaded with a root-level JavaScript file.

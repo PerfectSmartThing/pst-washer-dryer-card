@@ -1,9 +1,9 @@
 {
   "name": "pst-washer-dryer-card",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "scripts": {
-    "check": "node --check pst-washer-dryer-card.js"
+    "check": "node --check dist/pst-washer-dryer-card.js"
   },
   "license": "MIT"
 }

@@ -1,0 +1,1 @@
+7-segment font by Jan Bobrowski, distributed under the SIL Open Font License (OFL), as attributed by the upstream project README. Original source: https://torinak.com/font/7-segment
